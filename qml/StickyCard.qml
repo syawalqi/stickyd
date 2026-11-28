@@ -21,19 +21,23 @@ Rectangle {
   readonly property bool isOverdue: urgency === "overdue"
   readonly property bool isUrgent: isWarning || isOverdue
 
-  readonly property var palette: isUrgent
-    ? DeadlineModel.URGENT_PAPER
-    : DeadlineModel.paperById(note ? note.paper : "cream")
+  readonly property var palette: DeadlineModel.paletteForNote(
+    note ? note.paper : "cream",
+    note ? note.deadlineAt : 0,
+    nowMs
+  )
 
   property bool editing: false
   property bool pickingDeadline: false
   onPickingDeadlineChanged: if (note) note.pickingDeadline = pickingDeadline
 
-  readonly property real effectiveWidth: note ? Math.max(pickingDeadline ? 250 : 210, Math.round(note.w)) : 270
-  readonly property real effectiveHeight: note ? Math.max(pickingDeadline ? 290 : 150, Math.round(note.h)) : 210
+  readonly property real effectiveWidth: note ? Math.max(pickingDeadline ? 260 : 210, Math.round(note.w)) : 270
+  readonly property real effectiveHeight: note ? Math.max(pickingDeadline ? 325 : 150, Math.round(note.h)) : 210
 
-  x: note ? Math.round(note.x) : 48
-  y: note ? Math.round(note.y) : 64
+  x: note ? Math.min(Math.round(note.x), Math.max(0, boundsWidth - effectiveWidth)) : 48
+  y: note ? (pickingDeadline
+      ? Math.min(Math.round(note.y), Math.max(28, boundsHeight - effectiveHeight - 8))
+      : Math.round(note.y)) : 64
   width: effectiveWidth
   height: effectiveHeight
   clip: true

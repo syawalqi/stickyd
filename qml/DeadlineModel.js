@@ -7,6 +7,15 @@ var PAPERS = [
   { id: "stone", label: "Stone", paper: "#e8e3dc", header: "#ddd6cd", border: "#c2b9ad", ink: "#25221f", muted: "#6a635b", accent: "#645649" }
 ];
 
+var ORANGE_PAPER = {
+  paper: "#f4dec2",
+  header: "#ebd0ad",
+  border: "#c98b44",
+  ink: "#2b1d0e",
+  muted: "#754f25",
+  accent: "#a85c18"
+};
+
 var URGENT_PAPER = {
   paper: "#f3d5d5",
   header: "#eac1c1",
@@ -15,6 +24,54 @@ var URGENT_PAPER = {
   muted: "#7a2c2c",
   accent: "#a82424"
 };
+
+function parseHex(hex) {
+  var h = String(hex || "#000000").replace("#", "");
+  return [
+    parseInt(h.slice(0, 2), 16) || 0,
+    parseInt(h.slice(2, 4), 16) || 0,
+    parseInt(h.slice(4, 6), 16) || 0
+  ];
+}
+
+function toHex2(n) {
+  var v = Math.max(0, Math.min(255, Math.round(n)));
+  var s = v.toString(16);
+  return s.length < 2 ? "0" + s : s;
+}
+
+function lerpHex(hexA, hexB, t) {
+  var a = parseHex(hexA);
+  var b = parseHex(hexB);
+  var k = Math.max(0, Math.min(1, t));
+  return "#" +
+    toHex2(a[0] + (b[0] - a[0]) * k) +
+    toHex2(a[1] + (b[1] - a[1]) * k) +
+    toHex2(a[2] + (b[2] - a[2]) * k);
+}
+
+function lerpPalette(pA, pB, t) {
+  return {
+    paper:  lerpHex(pA.paper,  pB.paper,  t),
+    header: lerpHex(pA.header, pB.header, t),
+    border: lerpHex(pA.border, pB.border, t),
+    ink:    lerpHex(pA.ink,    pB.ink,    t),
+    muted:  lerpHex(pA.muted,  pB.muted,  t),
+    accent: lerpHex(pA.accent, pB.accent, t)
+  };
+}
+
+function paletteForNote(paperId, deadlineAt, nowMs) {
+  var base = paperById(paperId);
+  if (!deadlineAt || deadlineAt <= 0) return base;
+  var hoursLeft = (deadlineAt - nowMs) / 3600000;
+  if (hoursLeft <= 1.0) return URGENT_PAPER;
+  if (hoursLeft >= 24.0) return base;
+  if (hoursLeft > 6.0) {
+    return lerpPalette(base, ORANGE_PAPER, (24.0 - hoursLeft) / 18.0);
+  }
+  return lerpPalette(ORANGE_PAPER, URGENT_PAPER, (6.0 - hoursLeft) / 5.0);
+}
 
 function paperById(id) {
   for (var i = 0; i < PAPERS.length; i++) {

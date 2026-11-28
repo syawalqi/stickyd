@@ -341,10 +341,12 @@ Item {
         property var maskList: []
         delegate: Region {
           readonly property var n: root.noteObjects[modelData]
-          x: n ? Math.round(n.x) : 0
-          y: n ? Math.round(n.y) : 0
-          width: n ? Math.max(n.pickingDeadline ? 250 : 210, Math.round(n.w)) : 0
-          height: n ? Math.max(n.pickingDeadline ? 290 : 150, Math.round(n.h)) : 0
+          readonly property int ew: n ? Math.max(n.pickingDeadline ? 260 : 210, Math.round(n.w)) : 0
+          readonly property int eh: n ? Math.max(n.pickingDeadline ? 325 : 150, Math.round(n.h)) : 0
+          x: n ? Math.min(Math.round(n.x), Math.max(0, desktopWin.width - ew)) : 0
+          y: n ? (n.pickingDeadline ? Math.min(Math.round(n.y), Math.max(28, desktopWin.height - eh - 8)) : Math.round(n.y)) : 0
+          width: ew
+          height: eh
         }
         onObjectAdded: function(idx, obj) { maskList = maskList.concat([obj]) }
         onObjectRemoved: function(idx, obj) { maskList = maskList.filter(function(r) { return r !== obj }) }
@@ -393,10 +395,12 @@ Item {
         property var maskList: []
         delegate: Region {
           readonly property var n: root.noteObjects[modelData]
-          x: n ? Math.round(n.x) : 0
-          y: n ? Math.round(n.y) : 0
-          width: n ? Math.max(n.pickingDeadline ? 250 : 210, Math.round(n.w)) : 0
-          height: n ? Math.max(n.pickingDeadline ? 290 : 150, Math.round(n.h)) : 0
+          readonly property int ew: n ? Math.max(n.pickingDeadline ? 260 : 210, Math.round(n.w)) : 0
+          readonly property int eh: n ? Math.max(n.pickingDeadline ? 325 : 150, Math.round(n.h)) : 0
+          x: n ? Math.min(Math.round(n.x), Math.max(0, overlayWin.width - ew)) : 0
+          y: n ? (n.pickingDeadline ? Math.min(Math.round(n.y), Math.max(28, overlayWin.height - eh - 8)) : Math.round(n.y)) : 0
+          width: ew
+          height: eh
         }
         onObjectAdded: function(idx, obj) { maskList = maskList.concat([obj]) }
         onObjectRemoved: function(idx, obj) { maskList = maskList.filter(function(r) { return r !== obj }) }
