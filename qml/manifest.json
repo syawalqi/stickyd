@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "galih.sticky-notes",
+  "name": "Sticky Notes (QML Optimized)",
+  "version": "2.0.0",
+  "author": "galih",
+  "description": "Zero-extra-process lazy-loaded Omarchy Shell sticky notes with matte paper UI, visual date picker, and deadline escalation",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}
