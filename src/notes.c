@@ -455,7 +455,12 @@ static char *parse_json_str(const char **p) {
                         else if (h >= 'a' && h <= 'f') code |= (unsigned)(h - 'a' + 10);
                         else if (h >= 'A' && h <= 'F') code |= (unsigned)(h - 'A' + 10);
                     }
-                    if (len + 4 >= cap) { cap *= 2; out = realloc(out, cap); }
+                    if (len + 4 >= cap) {
+                        cap *= 2;
+                        char *tmp = realloc(out, cap);
+                        if (!tmp) { free(out); return NULL; }
+                        out = tmp;
+                    }
                     if (code < 0x80) out[len++] = (char)code;
                     else if (code < 0x800) {
                         out[len++] = (char)(0xC0 | (code >> 6));
@@ -470,7 +475,12 @@ static char *parse_json_str(const char **p) {
                 default: c = (unsigned char)e; break;
             }
         }
-        if (len + 2 >= cap) { cap *= 2; out = realloc(out, cap); }
+        if (len + 2 >= cap) {
+            cap *= 2;
+            char *tmp = realloc(out, cap);
+            if (!tmp) { free(out); return NULL; }
+            out = tmp;
+        }
         out[len++] = (char)c;
     }
     if (**p == '"') (*p)++;

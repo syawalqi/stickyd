@@ -31,6 +31,16 @@ typedef struct {
     bool dirty;
 } LayerView;
 
+typedef struct ShmFrame ShmFrame;
+struct ShmFrame {
+    void *data;
+    size_t size;
+    struct wl_buffer *buffer;
+    ShmFrame *prev;
+    ShmFrame *next;
+    ShmFrame **head;
+};
+
 typedef struct {
     struct wl_display *display;
     struct wl_registry *registry;
@@ -47,6 +57,7 @@ typedef struct {
 
     LayerView desktop;
     LayerView overlay;
+    ShmFrame *frames;
     NoteStore store;
 
     /* Pointer interaction state */
@@ -58,7 +69,7 @@ typedef struct {
     int drag_orig_x, drag_orig_y, drag_orig_w, drag_orig_h;
 
     int ipc_fd;
-    char sock_path[256];
+    char sock_path[108];
     bool running;
     bool save_pending;
     int64_t save_deadline_ms;
@@ -80,17 +91,18 @@ static void get_socket_path(char *buf, size_t sz) {
 
 /* ---------- Ephemeral SHM buffer (munmap'd immediately on wl_buffer.release) ---------- */
 
-typedef struct {
-    void *data;
-    size_t size;
-    struct wl_buffer *buffer;
-} ShmFrame;
-
-static void shm_buffer_release(void *user, struct wl_buffer *buf) {
-    ShmFrame *f = user;
-    wl_buffer_destroy(buf);
+static void shm_frame_destroy(ShmFrame *f) {
+    if (f->prev) f->prev->next = f->next;
+    else if (f->head && *f->head == f) *f->head = f->next;
+    if (f->next) f->next->prev = f->prev;
+    if (f->buffer) wl_buffer_destroy(f->buffer);
     if (f->data) munmap(f->data, f->size);
     free(f);
+}
+
+static void shm_buffer_release(void *user, struct wl_buffer *buf) {
+    (void)buf;
+    shm_frame_destroy((ShmFrame *)user);
 }
 
 static const struct wl_buffer_listener shm_buffer_listener = {
@@ -137,9 +149,18 @@ static void draw_view(App *app, LayerView *v) {
     close(fd);
 
     ShmFrame *frame = calloc(1, sizeof(*frame));
+    if (!frame) {
+        wl_buffer_destroy(buf);
+        munmap(data, size);
+        return;
+    }
     frame->data = data;
     frame->size = size;
     frame->buffer = buf;
+    frame->head = &app->frames;
+    frame->next = app->frames;
+    if (app->frames) app->frames->prev = frame;
+    app->frames = frame;
     wl_buffer_add_listener(buf, &shm_buffer_listener, frame);
 
     cairo_surface_t *cs = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_ARGB32, v->width, v->height, stride);
@@ -562,10 +583,16 @@ static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t caps) {
     if ((caps & WL_SEAT_CAPABILITY_POINTER) && !app->pointer) {
         app->pointer = wl_seat_get_pointer(seat);
         wl_pointer_add_listener(app->pointer, &pointer_listener, app);
+    } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && app->pointer) {
+        wl_pointer_release(app->pointer);
+        app->pointer = NULL;
     }
     if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !app->keyboard) {
         app->keyboard = wl_seat_get_keyboard(seat);
         wl_keyboard_add_listener(app->keyboard, &keyboard_listener, app);
+    } else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD) && app->keyboard) {
+        wl_keyboard_release(app->keyboard);
+        app->keyboard = NULL;
     }
 }
 static void seat_name(void *data, struct wl_seat *seat, const char *name) { (void)data; (void)seat; (void)name; }
@@ -675,7 +702,7 @@ static void handle_ipc_client(App *app, int cfd) {
 }
 
 static int run_ipc_client(const char *cmd) {
-    char sock_path[256];
+    char sock_path[108];
     get_socket_path(sock_path, sizeof(sock_path));
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return 1;
@@ -820,7 +847,15 @@ int main(int argc, char **argv) {
     if (app.save_pending) store_save(&app.store);
     unmap_view(&app, &app.desktop);
     unmap_view(&app, &app.overlay);
+    while (app.frames) shm_frame_destroy(app.frames);
     if (app.ipc_fd >= 0) { close(app.ipc_fd); unlink(app.sock_path); }
+    if (app.pointer) wl_pointer_release(app.pointer);
+    if (app.keyboard) wl_keyboard_release(app.keyboard);
+    if (app.seat) wl_seat_release(app.seat);
+    if (app.layer_shell) zwlr_layer_shell_v1_destroy(app.layer_shell);
+    if (app.shm) wl_shm_destroy(app.shm);
+    if (app.compositor) wl_compositor_destroy(app.compositor);
+    if (app.registry) wl_registry_destroy(app.registry);
     if (app.xkb_state) xkb_state_unref(app.xkb_state);
     if (app.xkb_keymap) xkb_keymap_unref(app.xkb_keymap);
     if (app.xkb_ctx) xkb_context_unref(app.xkb_ctx);
